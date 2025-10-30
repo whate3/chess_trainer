@@ -1,0 +1,217 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Chess Trainer</title>
+<style>
+body {
+  margin: 10px; height: 100vh; display: flex; flex-direction: column;
+  font-family: sans-serif; background: #fafafa;
+}
+.viewer {
+  flex: 1; border: 2px solid #333; margin-bottom: 10px;
+  display: flex; flex-direction: column;
+}
+.controls {
+  padding: 10px; text-align: center; background: #f5f5f5;
+  display: flex; flex-wrap: wrap; justify-content: center; align-items: center;
+  gap: 8px;
+}
+button, input {
+  font-size: 18px; padding: 6px 12px; margin: 2px;
+}
+.page-info { font-size: 18px; margin: 0 10px; }
+canvas { flex: 1; width: 100%; background: #fff; }
+#exerciseViewer { flex: 2; }
+#solutionViewer { flex: 1; }
+#scoreBoard {
+  background: #e9e9e9; padding: 8px; text-align: center;
+  border: 2px solid #333; border-radius: 6px;
+  font-size: 18px;
+}
+</style>
+</head>
+<body>
+<!-- Exercise section -->
+<div class="viewer" id="exerciseViewer">
+  <div class="controls">
+    <button id="prevExercise">Prev</button>
+    <span class="page-info" id="exerciseInfo">Loading...</span>
+    <button id="nextExercise">Next</button>
+    <label>Go to:
+      <input id="jumpExercise" type="number" min="1" style="width:60px">
+    </label>
+    <button id="jumpExerciseBtn">Jump</button>
+  </div>
+  <canvas id="exerciseCanvas"></canvas>
+</div>
+
+<!-- Solution section -->
+<div class="viewer" id="solutionViewer">
+  <div class="controls">
+    <button id="prevSolution">Up</button>
+    <span class="page-info" id="solutionInfo">Loading...</span>
+    <button id="nextSolution">Down</button>
+    <label>Go to:
+      <input id="jumpSolution" type="number" min="1" style="width:60px">
+    </label>
+    <button id="jumpSolutionBtn">Jump</button>
+  </div>
+  <canvas id="solutionCanvas"></canvas>
+</div>
+
+<!-- Score tracker -->
+<div id="scoreBoard">
+  Score: <span id="scoreValue">0</span>
+  <button id="scorePlus">+1</button>
+  <button id="scoreMinus">-1</button>
+  <button id="scoreReset">Reset</button>
+</div>
+
+<script type="module">
+(async () => {
+  const PDF_MJS = "./pdf.mjs";
+  const PDF_WORKER = "./pdf.worker.mjs";
+  const ASS_PDF = "ass.pdf";
+  const SOL_PDF = "sol.pdf";
+  const SCALE = 1.0;
+
+  const pdfjsLib = await import(PDF_MJS);
+  pdfjsLib.GlobalWorkerOptions.workerSrc = PDF_WORKER;
+
+  const exercisePdf = await pdfjsLib.getDocument(ASS_PDF).promise;
+  const solutionPdf = await pdfjsLib.getDocument(SOL_PDF).promise;
+
+  const exCanvas = document.getElementById("exerciseCanvas");
+  const exCtx = exCanvas.getContext("2d");
+  const solCanvas = document.getElementById("solutionCanvas");
+  const solCtx = solCanvas.getContext("2d");
+
+  const exInfo = document.getElementById("exerciseInfo");
+  const solInfo = document.getElementById("solutionInfo");
+
+  let state = JSON.parse(localStorage.getItem("trainerState") || "{}");
+  let currentExercisePage = state.exPage || 1;
+  let currentExerciseHalf = state.exHalf || 0;
+  let currentSolutionPage = state.solPage || 1;
+  let currentSolutionThird = state.solThird || 0;
+  let score = state.score || 0;
+
+  function saveState() {
+    localStorage.setItem("trainerState", JSON.stringify({
+      exPage: currentExercisePage,
+      exHalf: currentExerciseHalf,
+      solPage: currentSolutionPage,
+      solThird: currentSolutionThird,
+      score
+    }));
+  }
+
+  async function renderExercise() {
+    const page = await exercisePdf.getPage(currentExercisePage);
+    const vp = page.getViewport({ scale: SCALE });
+    const halfWidth = vp.width / 2;
+    const clipX = currentExerciseHalf * halfWidth;
+    exCanvas.width = halfWidth;
+    exCanvas.height = vp.height;
+    exCtx.clearRect(0, 0, exCanvas.width, exCanvas.height);
+    exCtx.save();
+    exCtx.translate(-clipX, 0);
+    await page.render({ canvasContext: exCtx, viewport: vp }).promise;
+    exCtx.restore();
+    exInfo.textContent = "Page " + currentExercisePage + " - " + (currentExerciseHalf === 0 ? "Left" : "Right");
+    saveState();
+  }
+
+  async function renderSolution() {
+    const page = await solutionPdf.getPage(currentSolutionPage);
+    const vp = page.getViewport({ scale: SCALE });
+    const thirdHeight = vp.height / 3;
+    const clipY = currentSolutionThird * thirdHeight;
+    solCanvas.width = vp.width;
+    solCanvas.height = thirdHeight;
+    solCtx.clearRect(0, 0, solCanvas.width, solCanvas.height);
+    solCtx.save();
+    solCtx.translate(0, -clipY);
+    await page.render({ canvasContext: solCtx, viewport: vp }).promise;
+    solCtx.restore();
+    const names = ["Top", "Middle", "Bottom"];
+    solInfo.textContent = "Page " + currentSolutionPage + " - " + names[currentSolutionThird];
+    saveState();
+  }
+
+  // Navigation logic
+  document.getElementById("nextExercise").onclick = async () => {
+    currentExerciseHalf++;
+    if (currentExerciseHalf > 1) {
+      if (currentExercisePage < exercisePdf.numPages) {
+        currentExercisePage++;
+        currentExerciseHalf = 0;
+      } else currentExerciseHalf = 1;
+    }
+    await renderExercise();
+  };
+  document.getElementById("prevExercise").onclick = async () => {
+    currentExerciseHalf--;
+    if (currentExerciseHalf < 0) {
+      if (currentExercisePage > 1) {
+        currentExercisePage--;
+        currentExerciseHalf = 1;
+      } else currentExerciseHalf = 0;
+    }
+    await renderExercise();
+  };
+  document.getElementById("nextSolution").onclick = async () => {
+    currentSolutionThird++;
+    if (currentSolutionThird > 2) {
+      if (currentSolutionPage < solutionPdf.numPages) {
+        currentSolutionPage++;
+        currentSolutionThird = 0;
+      } else currentSolutionThird = 2;
+    }
+    await renderSolution();
+  };
+  document.getElementById("prevSolution").onclick = async () => {
+    currentSolutionThird--;
+    if (currentSolutionThird < 0) {
+      if (currentSolutionPage > 1) {
+        currentSolutionPage--;
+        currentSolutionThird = 2;
+      } else currentSolutionThird = 0;
+    }
+    await renderSolution();
+  };
+
+  // Jump to page inputs
+  document.getElementById("jumpExerciseBtn").onclick = async () => {
+    const val = parseInt(document.getElementById("jumpExercise").value);
+    if (val >= 1 && val <= exercisePdf.numPages) {
+      currentExercisePage = val;
+      currentExerciseHalf = 0;
+      await renderExercise();
+    }
+  };
+  document.getElementById("jumpSolutionBtn").onclick = async () => {
+    const val = parseInt(document.getElementById("jumpSolution").value);
+    if (val >= 1 && val <= solutionPdf.numPages) {
+      currentSolutionPage = val;
+      currentSolutionThird = 0;
+      await renderSolution();
+    }
+  };
+
+  // Score system
+  const scoreVal = document.getElementById("scoreValue");
+  function updateScoreDisplay() { scoreVal.textContent = score; saveState(); }
+  document.getElementById("scorePlus").onclick = () => { score++; updateScoreDisplay(); };
+  document.getElementById("scoreMinus").onclick = () => { score = Math.max(0, score - 1); updateScoreDisplay(); };
+  document.getElementById("scoreReset").onclick = () => { score = 0; updateScoreDisplay(); };
+  updateScoreDisplay();
+
+  await renderExercise();
+  await renderSolution();
+})();
+</script>
+</body>
+</html>
