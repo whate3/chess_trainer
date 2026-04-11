@@ -1,0 +1,593 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+    <title>Outpost: Credit Chaser</title>
+    <style>
+        * {
+            box-sizing: border-box;
+            user-select: none;
+        }
+        body {
+            margin: 0;
+            min-height: 100vh;
+            background: linear-gradient(145deg, #0b0e14 0%, #1a1f2a 100%);
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            font-family: 'Segoe UI', 'Roboto', system-ui, sans-serif;
+            padding: 12px;
+        }
+        #game-container {
+            max-width: 600px;
+            width: 100%;
+            background: rgba(18, 25, 38, 0.95);
+            backdrop-filter: blur(8px);
+            border-radius: 48px;
+            padding: 24px 20px;
+            box-shadow: 0 20px 40px rgba(0,0,0,0.6), inset 0 0 0 1px rgba(255,215,100,0.15);
+            border: 1px solid #2e3a55;
+            color: #eef3ff;
+        }
+        /* === TYPOGRAPHY === */
+        .stat-panel {
+            background: #0e131f;
+            border-radius: 100px;
+            padding: 16px 24px;
+            margin-bottom: 28px;
+            text-align: center;
+            border: 1px solid #3e506f;
+            box-shadow: inset 0 4px 6px rgba(0,0,0,0.5), 0 6px 8px rgba(0,0,0,0.3);
+        }
+        .credits-display {
+            font-size: 3.8rem;
+            font-weight: 800;
+            letter-spacing: 2px;
+            color: #ffd966;
+            text-shadow: 0 0 12px #ffb347;
+            line-height: 1.2;
+        }
+        .cps-display {
+            font-size: 1.2rem;
+            color: #9bb7dd;
+            margin-top: 6px;
+        }
+        /* === MAIN CLICK AREA === */
+        .click-zone {
+            margin-bottom: 30px;
+        }
+        #clickButton {
+            width: 100%;
+            background: radial-gradient(circle at 30% 20%, #f7d06e, #c9861c);
+            border: none;
+            border-radius: 120px;
+            padding: 36px 12px;
+            font-size: 2.8rem;
+            font-weight: bold;
+            color: #131a26;
+            text-transform: uppercase;
+            letter-spacing: 6px;
+            box-shadow: 0 14px 0 #6d3f0c, 0 8px 20px #00000080, inset 0 2px 8px #fff9e6;
+            transition: all 0.05s ease;
+            cursor: pointer;
+            border: 2px solid #ffecb3;
+            touch-action: manipulation;
+        }
+        #clickButton:active {
+            transform: translateY(6px);
+            box-shadow: 0 6px 0 #5a330a, 0 8px 20px black;
+        }
+        /* === TABS (Adventure / Factory / Society) === */
+        .tabs {
+            display: flex;
+            gap: 8px;
+            margin-bottom: 18px;
+        }
+        .tab-btn {
+            flex: 1;
+            background: #1e2638;
+            border: none;
+            color: #b7c7e3;
+            font-weight: bold;
+            font-size: 1.1rem;
+            padding: 14px 0;
+            border-radius: 40px;
+            cursor: pointer;
+            border-bottom: 3px solid transparent;
+            transition: 0.1s;
+            box-shadow: inset 0 2px 5px #0b0f16;
+        }
+        .tab-btn.active {
+            background: #2e3f5e;
+            color: white;
+            border-bottom: 3px solid #f6c358;
+            box-shadow: inset 0 1px 4px black, 0 4px 8px #00000040;
+        }
+        .panel {
+            display: none;
+            background: #131c2b;
+            border-radius: 32px;
+            padding: 18px 16px;
+            border: 1px solid #3b4a6b;
+        }
+        .panel.active {
+            display: block;
+        }
+        /* === CARDS === */
+        .action-card {
+            background: #1b2538;
+            border-radius: 24px;
+            padding: 16px 18px;
+            margin-bottom: 14px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            border-left: 6px solid #f3b33d;
+            box-shadow: 0 4px 0 #0c111a;
+        }
+        .action-info h3 {
+            margin: 0 0 6px 0;
+            font-size: 1.3rem;
+            color: #f5e3b6;
+        }
+        .action-info p {
+            margin: 4px 0;
+            color: #b0c7e9;
+        }
+        button.action-btn {
+            background: #2f4b6e;
+            border: none;
+            color: white;
+            font-weight: bold;
+            font-size: 1.2rem;
+            padding: 12px 20px;
+            border-radius: 50px;
+            min-width: 110px;
+            cursor: pointer;
+            box-shadow: 0 5px 0 #14212e;
+            transition: 0.05s;
+            border: 1px solid #7c9bc0;
+        }
+        button.action-btn:active {
+            transform: translateY(3px);
+            box-shadow: 0 2px 0 #0f1a24;
+        }
+        button.action-btn:disabled {
+            opacity: 0.5;
+            transform: none;
+            box-shadow: 0 5px 0 #14212e;
+            cursor: not-allowed;
+        }
+        .progress-tag {
+            background: #263a55;
+            padding: 8px 14px;
+            border-radius: 50px;
+            font-family: monospace;
+            font-size: 1rem;
+        }
+        /* === PRESTIGE & RESET === */
+        .prestige-area {
+            margin-top: 24px;
+            display: flex;
+            justify-content: space-between;
+            gap: 12px;
+        }
+        .prestige-btn {
+            background: #3d2e5f;
+            border: 1px solid #aa9bcf;
+            color: #e9d9ff;
+            flex: 1;
+            padding: 16px;
+            border-radius: 40px;
+            font-weight: bold;
+            font-size: 1.2rem;
+            box-shadow: 0 5px 0 #1f1730;
+            cursor: pointer;
+        }
+        .reset-btn {
+            background: #412a2a;
+            border: 1px solid #b77c7c;
+            color: #ffd1d1;
+        }
+        .footer-note {
+            text-align: center;
+            margin-top: 16px;
+            color: #6a7e9e;
+        }
+    </style>
+</head>
+<body>
+<div id="game-container">
+    <!-- STATS HEADER -->
+    <div class="stat-panel">
+        <div class="credits-display" id="creditsDisplay">0</div>
+        <div class="cps-display" id="cpsDisplay">⚡ 0.0 /s</div>
+    </div>
+
+    <!-- GIANT CLICK BUTTON -->
+    <div class="click-zone">
+        <button id="clickButton">⛏️ MINE</button>
+    </div>
+
+    <!-- TAB NAVIGATION -->
+    <div class="tabs">
+        <button class="tab-btn active" data-tab="adventure">🌍 Adventure</button>
+        <button class="tab-btn" data-tab="factory">🏭 Factory</button>
+        <button class="tab-btn" data-tab="society">🏛️ Society</button>
+    </div>
+
+    <!-- ADVENTURE PANEL -->
+    <div id="adventure-panel" class="panel active">
+        <div id="adventureContainer"></div>
+    </div>
+
+    <!-- FACTORY PANEL -->
+    <div id="factory-panel" class="panel">
+        <div id="factoryContainer"></div>
+    </div>
+
+    <!-- SOCIETY PANEL (PRESTIGE / POPULATION) -->
+    <div id="society-panel" class="panel">
+        <div id="societyContainer"></div>
+    </div>
+
+    <!-- PRESTIGE & RESET ROW -->
+    <div class="prestige-area">
+        <button class="prestige-btn" id="prestigeBtn">🚀 EXPAND COLONY</button>
+        <button class="prestige-btn reset-btn" id="hardResetBtn">⚠️ HARD RESET</button>
+    </div>
+    <div class="footer-note" id="prestigeMultiDisplay">Prestige Multi: 1.00x</div>
+</div>
+
+<script>
+    (function(){
+        "use strict";
+
+        // ---------- ⚙️ GAME CONFIG (BALANCE TWEAKS HERE) ----------
+        const CONFIG = {
+            BASE_CLICK: 1,
+            ADVENTURE_SCOUT_COST: 80,
+            ADVENTURE_SCOUT_TIME: 20,        // seconds (20s for test, set to 1800 for 30min)
+            SCOUT_CPS_REWARD: 4.0,
+            DEEP_MINE_COST: 500,
+            DEEP_MINE_TIME: 60,
+            DEEP_MINE_CPS: 20.0,
+            COPPER_DRILL_COST: 120,
+            WIRE_FACTORY_COST: 800,
+            WIRE_CPS_BONUS: 15.0,
+            POPULATION_DOME_COST: 2000,
+            PRESTIGE_MULTIPLIER_GAIN: 0.15,   // +15% per prestige
+        };
+
+        // ---------- GAME STATE (PERSISTED) ----------
+        let gameState = {
+            credits: 50.0,                  // starting credits
+            totalCPS: 0.0,
+            clickMultiplier: 1.0,
+            prestigeLevel: 0,
+            prestigeMultiplier: 1.0,
+
+            // Automation sources
+            baseDroneCPS: 0.0,               // from adventures
+            factoryCPS: 0.0,
+
+            // Adventure timers
+            activeAdventures: [],            // { id, endTime, label, rewardCPS, isDeepMine? }
+
+            // Unlocks / inventory
+            hasCopperDrill: false,
+            hasWireFactory: false,
+            wireFactoryCount: 0,
+            population: 0,
+        };
+
+        // Adventure definitions
+        const adventures = [
+            { id: 'scout', name: 'Scout Sector', cost: CONFIG.ADVENTURE_SCOUT_COST, duration: CONFIG.ADVENTURE_SCOUT_TIME, rewardCPS: CONFIG.SCOUT_CPS_REWARD, desc: '+4 CPS' },
+            { id: 'deepMine', name: 'Deep Core Mine', cost: CONFIG.DEEP_MINE_COST, duration: CONFIG.DEEP_MINE_TIME, rewardCPS: CONFIG.DEEP_MINE_CPS, desc: '+20 CPS' },
+        ];
+
+        // ---------- DOM ELEMENTS ----------
+        const creditsDisplay = document.getElementById('creditsDisplay');
+        const cpsDisplay = document.getElementById('cpsDisplay');
+        const clickButton = document.getElementById('clickButton');
+        const adventureContainer = document.getElementById('adventureContainer');
+        const factoryContainer = document.getElementById('factoryContainer');
+        const societyContainer = document.getElementById('societyContainer');
+        const prestigeBtn = document.getElementById('prestigeBtn');
+        const hardResetBtn = document.getElementById('hardResetBtn');
+        const prestigeMultiDisplay = document.getElementById('prestigeMultiDisplay');
+
+        // Tabs
+        const tabs = document.querySelectorAll('.tab-btn');
+        const panels = {
+            adventure: document.getElementById('adventure-panel'),
+            factory: document.getElementById('factory-panel'),
+            society: document.getElementById('society-panel')
+        };
+
+        // ---------- UTILS ----------
+        function saveGame() {
+            gameState.lastSave = Date.now();
+            localStorage.setItem('outpostCreditChaser_save', JSON.stringify(gameState));
+        }
+
+        function loadGame() {
+            const saved = localStorage.getItem('outpostCreditChaser_save');
+            if (saved) {
+                try {
+                    const loaded = JSON.parse(saved);
+                    gameState = { ...gameState, ...loaded };
+                    // Recalculate total CPS after load
+                    computeTotalCPS();
+                } catch (e) { console.warn("load failed"); }
+            }
+            // Ensure we have some credits for first play
+            if (gameState.credits < 10) gameState.credits = 20;
+        }
+
+        function computeTotalCPS() {
+            let base = gameState.baseDroneCPS + gameState.factoryCPS;
+            gameState.totalCPS = base * gameState.prestigeMultiplier;
+        }
+
+        function applyCPS(deltaSeconds = 1.0) {
+            if (gameState.totalCPS > 0) {
+                gameState.credits += gameState.totalCPS * deltaSeconds;
+            }
+        }
+
+        // Offline progress calculation
+        function applyOfflineProgress() {
+            if (!gameState.lastSave) return;
+            const now = Date.now();
+            const elapsedSeconds = (now - gameState.lastSave) / 1000;
+            if (elapsedSeconds > 10 && gameState.totalCPS > 0) {
+                // 50% efficiency offline
+                const offlineGain = gameState.totalCPS * elapsedSeconds * 0.5;
+                gameState.credits += offlineGain;
+            }
+        }
+
+        // ---------- ADVENTURE CHECK & COMPLETION ----------
+        function checkAdventures() {
+            const now = Date.now();
+            let changed = false;
+            gameState.activeAdventures = gameState.activeAdventures.filter(adv => {
+                if (now >= adv.endTime) {
+                    // reward
+                    gameState.baseDroneCPS += adv.rewardCPS;
+                    changed = true;
+                    return false; // remove
+                }
+                return true;
+            });
+            if (changed) {
+                computeTotalCPS();
+                saveGame();
+            }
+        }
+
+        function startAdventure(advDef) {
+            if (gameState.credits < advDef.cost) return false;
+            gameState.credits -= advDef.cost;
+            const endTime = Date.now() + advDef.duration * 1000;
+            gameState.activeAdventures.push({
+                id: advDef.id,
+                endTime: endTime,
+                label: advDef.name,
+                rewardCPS: advDef.rewardCPS,
+                duration: advDef.duration
+            });
+            saveGame();
+            return true;
+        }
+
+        // ---------- FACTORY ACTIONS ----------
+        function buyCopperDrill() {
+            if (gameState.hasCopperDrill) return false;
+            if (gameState.credits < CONFIG.COPPER_DRILL_COST) return false;
+            gameState.credits -= CONFIG.COPPER_DRILL_COST;
+            gameState.hasCopperDrill = true;
+            gameState.factoryCPS += 8.0;
+            computeTotalCPS();
+            saveGame();
+            return true;
+        }
+
+        function buyWireFactory() {
+            if (!gameState.hasCopperDrill) return false; // need copper first
+            if (gameState.credits < CONFIG.WIRE_FACTORY_COST) return false;
+            gameState.credits -= CONFIG.WIRE_FACTORY_COST;
+            gameState.wireFactoryCount++;
+            gameState.hasWireFactory = true;
+            gameState.factoryCPS += CONFIG.WIRE_CPS_BONUS;
+            computeTotalCPS();
+            saveGame();
+            return true;
+        }
+
+        // ---------- SOCIETY / POPULATION ----------
+        function buyPopulationDome() {
+            if (gameState.credits < CONFIG.POPULATION_DOME_COST) return false;
+            gameState.credits -= CONFIG.POPULATION_DOME_COST;
+            gameState.population += 5;
+            // each pop gives +2% CPS (applied as additive to multiplier)
+            // we just recalc later; will be included in prestige multiplier
+            saveGame();
+            return true;
+        }
+
+        // ---------- PRESTIGE ----------
+        function performPrestige() {
+            if (gameState.totalCPS < 5 && gameState.credits < 500) {
+                alert('Expand requires at least some progress...');
+                return;
+            }
+            // Gain prestige level and multiplier
+            gameState.prestigeLevel++;
+            gameState.prestigeMultiplier = 1.0 + (gameState.prestigeLevel * CONFIG.PRESTIGE_MULTIPLIER_GAIN);
+            
+            // RESET progress but keep prestige & population (carry over 20% of pop)
+            const carriedPop = Math.floor(gameState.population * 0.2);
+            gameState = {
+                ...gameState,
+                credits: 50 + (gameState.prestigeLevel * 30),
+                totalCPS: 0.0,
+                clickMultiplier: 1.0 + (gameState.prestigeLevel * 0.1),
+                baseDroneCPS: 0.0,
+                factoryCPS: 0.0,
+                activeAdventures: [],
+                hasCopperDrill: false,
+                hasWireFactory: false,
+                wireFactoryCount: 0,
+                population: carriedPop,
+                // keep prestige fields
+                prestigeLevel: gameState.prestigeLevel,
+                prestigeMultiplier: gameState.prestigeMultiplier,
+            };
+            computeTotalCPS();
+            saveGame();
+        }
+
+        function hardReset() {
+            if (confirm('Completely wipe all progress?')) {
+                localStorage.removeItem('outpostCreditChaser_save');
+                location.reload();
+            }
+        }
+
+        // ---------- UI RENDERING ----------
+        function renderAll() {
+            // Update credits & cps
+            creditsDisplay.textContent = formatCredits(gameState.credits);
+            cpsDisplay.textContent = `⚡ ${gameState.totalCPS.toFixed(1)} /s`;
+            prestigeMultiDisplay.textContent = `Prestige Multi: ${gameState.prestigeMultiplier.toFixed(2)}x | Population: ${gameState.population}`;
+
+            // Adventure Panel
+            let advHtml = '';
+            // show active missions
+            if (gameState.activeAdventures.length > 0) {
+                advHtml += `<div style="margin-bottom:16px;"><strong>🔭 Active Expeditions:</strong></div>`;
+                gameState.activeAdventures.forEach(adv => {
+                    const remaining = Math.max(0, Math.ceil((adv.endTime - Date.now())/1000));
+                    advHtml += `<div class="action-card"><div class="action-info"><h3>${adv.label}</h3><p>⏳ ${remaining}s remaining</p></div><div class="progress-tag">+${adv.rewardCPS.toFixed(1)} CPS</div></div>`;
+                });
+            }
+            // available adventures
+            advHtml += `<div style="margin-top:18px;"><strong>📡 Available Missions:</strong></div>`;
+            adventures.forEach(adv => {
+                const canAfford = gameState.credits >= adv.cost;
+                advHtml += `<div class="action-card">
+                    <div class="action-info"><h3>${adv.name}</h3><p>Cost: ${adv.cost} 💰 | ${adv.desc}</p></div>
+                    <button class="action-btn" data-adventure="${adv.id}" ${!canAfford ? 'disabled' : ''}>SEND</button>
+                </div>`;
+            });
+
+            adventureContainer.innerHTML = advHtml;
+
+            // Factory Panel
+            let factoryHtml = `<div><strong>🏭 Factory Modules</strong></div>`;
+            factoryHtml += `<div class="action-card">
+                <div class="action-info"><h3>Copper Drill</h3><p>+8 CPS | Cost: ${CONFIG.COPPER_DRILL_COST}</p></div>
+                <button class="action-btn" id="buyCopperBtn" ${gameState.hasCopperDrill ? 'disabled' : ''}>${gameState.hasCopperDrill ? 'OWNED' : 'BUY'}</button>
+            </div>`;
+            factoryHtml += `<div class="action-card">
+                <div class="action-info"><h3>Wire Factory</h3><p>+${CONFIG.WIRE_CPS_BONUS} CPS (requires Copper) | Cost: ${CONFIG.WIRE_FACTORY_COST}</p></div>
+                <button class="action-btn" id="buyWireBtn" ${!gameState.hasCopperDrill || gameState.credits < CONFIG.WIRE_FACTORY_COST ? 'disabled' : ''}>BUILD (${gameState.wireFactoryCount})</button>
+            </div>`;
+            factoryContainer.innerHTML = factoryHtml;
+
+            // Society Panel
+            let societyHtml = `<div><strong>🏛️ Colony Hub</strong></div>`;
+            societyHtml += `<div class="action-card">
+                <div class="action-info"><h3>Habitation Dome</h3><p>+5 Population | Cost: ${CONFIG.POPULATION_DOME_COST}</p></div>
+                <button class="action-btn" id="buyDomeBtn">BUILD</button>
+            </div>`;
+            societyHtml += `<p style="margin-top:12px;">👥 Population: ${gameState.population} (each pop boosts prestige scaling)</p>`;
+            societyContainer.innerHTML = societyHtml;
+
+            // Attach dynamic listeners (adventure buttons)
+            document.querySelectorAll('[data-adventure]').forEach(btn => {
+                btn.addEventListener('click', (e) => {
+                    const id = btn.dataset.adventure;
+                    const advDef = adventures.find(a => a.id === id);
+                    if (advDef && startAdventure(advDef)) {
+                        computeTotalCPS();
+                        renderAll();
+                    } else {
+                        alert('Not enough credits');
+                    }
+                });
+            });
+
+            const copperBtn = document.getElementById('buyCopperBtn');
+            if (copperBtn) copperBtn.addEventListener('click', () => { if(buyCopperDrill()) renderAll(); });
+            const wireBtn = document.getElementById('buyWireBtn');
+            if (wireBtn) wireBtn.addEventListener('click', () => { if(buyWireFactory()) renderAll(); });
+            const domeBtn = document.getElementById('buyDomeBtn');
+            if (domeBtn) domeBtn.addEventListener('click', () => { if(buyPopulationDome()) renderAll(); });
+        }
+
+        function formatCredits(val) {
+            if (val >= 1e6) return val.toExponential(2);
+            return val.toFixed(1);
+        }
+
+        // ---------- GAME LOOP (60fps update) ----------
+        let lastTimestamp = 0;
+        function gameLoop(now) {
+            requestAnimationFrame(gameLoop);
+            if (!lastTimestamp) { lastTimestamp = now; return; }
+            const deltaSec = Math.min(0.1, (now - lastTimestamp) / 1000); // max 100ms step
+            if (deltaSec > 0) {
+                applyCPS(deltaSec);
+                checkAdventures();
+                computeTotalCPS();
+                renderAll();
+                saveGame(); // frequent save
+            }
+            lastTimestamp = now;
+        }
+
+        // ---------- INITIALIZATION ----------
+        function init() {
+            loadGame();
+            applyOfflineProgress();
+            computeTotalCPS();
+
+            // Click event
+            clickButton.addEventListener('click', () => {
+                let gain = CONFIG.BASE_CLICK * gameState.clickMultiplier * gameState.prestigeMultiplier;
+                gameState.credits += gain;
+                renderAll();
+                saveGame();
+            });
+
+            // Tabs
+            tabs.forEach(tab => {
+                tab.addEventListener('click', () => {
+                    const target = tab.dataset.tab;
+                    tabs.forEach(t => t.classList.remove('active'));
+                    tab.classList.add('active');
+                    Object.values(panels).forEach(p => p.classList.remove('active'));
+                    panels[target].classList.add('active');
+                });
+            });
+
+            prestigeBtn.addEventListener('click', () => {
+                performPrestige();
+                renderAll();
+            });
+            hardResetBtn.addEventListener('click', hardReset);
+
+            renderAll();
+            requestAnimationFrame(gameLoop);
+        }
+
+        init();
+    })();
+</script>
+</body>
+</html>
